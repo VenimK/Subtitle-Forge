@@ -1,4 +1,4 @@
-# Subtitle Forge V2.5.3
+# Subtitle Forge V2.5.4
 > Powerful subtitle extraction, conversion, translation, and transcription for **macOS**, **Windows**, and **Linux**.
 > [![GitHub Release](https://img.shields.io/github/v/release/VenimK/Subtitle-Forge)](https://github.com/VenimK/Subtitle-Forge/releases/latest)
 > [![GitHub Release Date](https://img.shields.io/github/release-date/VenimK/Subtitle-Forge?style=flat)](https://github.com/VenimK/Subtitle-Forge/releases)
@@ -352,6 +352,13 @@ Typical outputs:
 
 - macOS: `./build/subtitle-forge-mac`
 - Linux: `./build/subtitle-forge-linux`
+
+## What's new in V2.5.4
+
+- **Insert:** replacing the original file is now opt-in. In V2.5.3 the *Replace original file* box was ticked by default, so every insert overwrote the source video; it starts unticked and is enabled only when the scene name has to be kept for Sonarr
+- **Insert:** a failed in-place replacement no longer takes the video with it. The original used to be deleted before the remuxed file was moved into place, and if that move failed the remuxed file was deleted too — leaving no video at all. The original is now only replaced by a successful rename, and a failed swap keeps the result under the derived `_with_subtitles` name, or in the temp folder with its path reported in the error
+- **Insert:** temp folders left behind by a run that was killed or crashed are removed automatically before the next insert in the same folder
+- **Insert:** the *Replace original file* box is locked while a remux runs, so the result always lands where the click said it should
 
 ## What's new in V2.5.2
 

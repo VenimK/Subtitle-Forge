@@ -1,11 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -195,9 +197,9 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	// Create option to remove other subtitle tracks
 	removeOtherTracks := widget.NewCheck(T("insert.remove_others"), nil)
 
-	// Create option to replace the original file in-place (keeps scene name for Sonarr)
+	// Create option to replace the original file in-place (keeps scene name for Sonarr).
+	// Off by default: replacing the source video is destructive, so it is opt-in.
 	replaceOriginal := widget.NewCheck(T("insert.replace_original"), nil)
-	replaceOriginal.SetChecked(true)
 
 	// Create output file name options
 	outputNameEntry := widget.NewEntry()
@@ -275,9 +277,15 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 
 		outputPath := filepath.Join(dir, outputName)
 
-		// Remux into a hidden temporary folder in the same directory first, so the
+		// Capture the in-place decision once, on the UI goroutine, so the result
+		// always lands where the click said it should.
+		inPlace := replaceOriginal.Checked
+
+		// Clear out temp folders an earlier run was killed before it could remove,
+		// then remux into a hidden temporary folder in the same directory so the
 		// result can be moved into place afterwards - either under the derived
 		// output name, or over the original file when in-place replacement is on.
+		sweepStaleRemuxDirs(dir, staleRemuxDirAge)
 		tmpDir, err := os.MkdirTemp(dir, ".subtitle-forge-*")
 		if err != nil {
 			AppLog("ERROR", "Could not create temporary directory: %v", err)
@@ -287,23 +295,8 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 		tmpPath := filepath.Join(tmpDir, "remux"+inputExt)
 
 		finalPath := outputPath
-		if replaceOriginal.Checked {
+		if inPlace {
 			finalPath = mkvPath
-		}
-
-		// finalize moves the remuxed file to its destination and cleans up the temp dir.
-		finalize := func() error {
-			if replaceOriginal.Checked {
-				if rmErr := os.Remove(mkvPath); rmErr != nil && !os.IsNotExist(rmErr) {
-					os.RemoveAll(tmpDir)
-					return rmErr
-				}
-			}
-			if rmErr := os.Rename(tmpPath, finalPath); rmErr != nil {
-				os.RemoveAll(tmpDir)
-				return rmErr
-			}
-			return os.Remove(tmpDir)
 		}
 
 		insertResultLabel.SetText(T("insert.adding"))
@@ -311,6 +304,7 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 		insertProgressLabel.SetText(T("insert.inserting"))
 		insertProgressLabel.Show()
 		insertSubtitleBtn.Disable()
+		replaceOriginal.Disable()
 
 		if IsMP4File(mkvPath) {
 			// Use ffmpeg for MP4/M4V files
@@ -321,16 +315,20 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 			go func() {
 				output, err := InsertMP4Subtitle(mkvPath, subtitlePath, tmpPath, lang, trackName, removeOtherTracks.Checked)
 				if err == nil {
-					err = finalize()
+					err = finalizeRemux(tmpDir, tmpPath, finalPath, outputPath, mkvPath, inPlace)
+				} else {
+					// Nothing was remuxed, so drop the temp folder here instead of
+					// on the UI goroutine.
+					os.RemoveAll(tmpDir)
 				}
 
 				fyne.Do(func() {
 					insertProgress.Hide()
 					insertProgressLabel.Hide()
 					insertSubtitleBtn.Enable()
+					replaceOriginal.Enable()
 
 					if err != nil {
-						os.RemoveAll(tmpDir)
 						AppLog("ERROR", "Insert subtitle into MP4 failed: %v", err)
 						insertResultLabel.SetText(insertResultLabel.Text + "\n" + T("common.error") + ": " + err.Error() + "\n" + string(output))
 						return
@@ -376,16 +374,20 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 				output, err := cmd.CombinedOutput()
 				AppLogCmd(cmd, output, err)
 				if err == nil {
-					err = finalize()
+					err = finalizeRemux(tmpDir, tmpPath, finalPath, outputPath, mkvPath, inPlace)
+				} else {
+					// Nothing was remuxed, so drop the temp folder here instead of
+					// on the UI goroutine.
+					os.RemoveAll(tmpDir)
 				}
 
 				fyne.Do(func() {
 					insertProgress.Hide()
 					insertProgressLabel.Hide()
 					insertSubtitleBtn.Enable()
+					replaceOriginal.Enable()
 
 					if err != nil {
-						os.RemoveAll(tmpDir)
 						AppLog("ERROR", "Insert subtitle failed: %v", err)
 						insertResultLabel.SetText(insertResultLabel.Text + "\n" + T("common.error") + ": " + err.Error() + "\n" + string(output))
 						return
@@ -614,4 +616,68 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	}
 
 	return insertTabContent, widgets
+}
+
+// finalizeRemux moves a remuxed file from tmpPath to finalPath and removes the
+// temporary folder. inPlace reports whether finalPath is the original video
+// file, which is being replaced.
+//
+// os.Rename replaces an existing destination on Windows (MoveFileEx with
+// MOVEFILE_REPLACE_EXISTING) and on POSIX, so the original is not removed
+// first: doing so would leave a window in which the video exists nowhere if the
+// rename fails.
+//
+// The remuxed file is the only copy of the result, so it is never deleted on
+// failure. When the in-place swap fails the file is moved to outputPath
+// instead, and if that fails too the temporary folder is left in place and
+// named in the error.
+func finalizeRemux(tmpDir, tmpPath, finalPath, outputPath, originalPath string, inPlace bool) error {
+	if rmErr := os.Rename(tmpPath, finalPath); rmErr != nil {
+		if inPlace {
+			if mvErr := os.Rename(tmpPath, outputPath); mvErr == nil {
+				os.Remove(tmpDir)
+				return fmt.Errorf("could not replace %s: %v\n%s kept at %s",
+					filepath.Base(originalPath), rmErr, filepath.Base(outputPath), outputPath)
+			}
+		}
+		return fmt.Errorf("%v\nremuxed file kept at %s", rmErr, tmpPath)
+	}
+
+	if rmErr := os.Remove(tmpDir); rmErr != nil {
+		// The insert succeeded; a leftover temp folder is not worth failing over.
+		AppLog("WARNING", "Could not remove temporary directory %s: %v", tmpDir, rmErr)
+	}
+	return nil
+}
+
+// staleRemuxDirAge is how old a .subtitle-forge-* folder in a media directory
+// may be before an insert treats it as abandoned by a run that was killed or
+// panicked. The age keeps a second running instance's in-flight remux out of
+// the sweep.
+const staleRemuxDirAge = time.Hour
+
+// sweepStaleRemuxDirs removes abandoned .subtitle-forge-* folders from dir.
+// Failures to read the directory are ignored: a missing or unreadable folder
+// simply means there is nothing to clean up.
+func sweepStaleRemuxDirs(dir string, maxAge time.Duration) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-maxAge)
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), ".subtitle-forge-") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || info.ModTime().After(cutoff) {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if rmErr := os.RemoveAll(path); rmErr != nil {
+			AppLog("WARNING", "Could not remove stale temporary folder %s: %v", path, rmErr)
+		} else {
+			AppLog("DEBUG", "Removed stale temporary folder %s", path)
+		}
+	}
 }
