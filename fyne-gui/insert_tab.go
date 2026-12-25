@@ -285,7 +285,8 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 		// then remux into a hidden temporary folder in the same directory so the
 		// result can be moved into place afterwards - either under the derived
 		// output name, or over the original file when in-place replacement is on.
-		sweepStaleRemuxDirs(dir, staleRemuxDirAge)
+		// The sweep runs on the worker goroutine below: ReadDir + RemoveAll on a
+		// network-mounted media directory must not block the UI.
 		tmpDir, err := os.MkdirTemp(dir, ".subtitle-forge-*")
 		if err != nil {
 			AppLog("ERROR", "Could not create temporary directory: %v", err)
@@ -313,6 +314,7 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 			}
 
 			go func() {
+				sweepStaleRemuxDirs(dir, staleRemuxDirAge)
 				output, err := InsertMP4Subtitle(mkvPath, subtitlePath, tmpPath, lang, trackName, removeOtherTracks.Checked)
 				if err == nil {
 					err = finalizeRemux(tmpDir, tmpPath, finalPath, outputPath, mkvPath, inPlace)
@@ -367,6 +369,7 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 			mkvmergeArgs = append(mkvmergeArgs, subtitlePath)
 
 			go func() {
+				sweepStaleRemuxDirs(dir, staleRemuxDirAge)
 				cmd := NewMkvmergeCmd(mkvmergeArgs...)
 				AppLog("DEBUG", "Subtitle insertion using mkvmerge")
 

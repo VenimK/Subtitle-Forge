@@ -59,6 +59,12 @@ func TestFinalizeRemuxKeepsRemuxWhenInPlaceSwapFails(t *testing.T) {
 	}
 	defer os.Chmod(locked, 0o755)
 
+	// chmod 0555 only denies writes for unprivileged users; as root the
+	// directory stays writable and the test would pass for the wrong reason.
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory write permissions")
+	}
+
 	original := filepath.Join(root, "movie.mkv")
 	tmpDir := filepath.Join(root, ".subtitle-forge-222")
 	remux := filepath.Join(tmpDir, "remux.mkv")
