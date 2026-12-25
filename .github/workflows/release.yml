@@ -377,20 +377,46 @@ jobs:
   release:
     name: Create Release
     needs: build
+    # Runs even when a build job was lost to runner capacity: the asset step
+    # below releases whatever did build, so one missing macOS zip no longer
+    # skips the whole release. The run still shows the lost job.
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
 
+      # download-artifact leaves no directory for an artifact that was never
+      # uploaded, so collect the assets that actually exist and annotate the
+      # ones that did not build.
+      - name: Collect the release assets
+        id: assets
+        run: |
+          list=""
+          for asset in \
+            Subtitle-Forge-macOS-ARM64/Subtitle-Forge-macOS-ARM64.zip \
+            Subtitle-Forge-macOS-Intel/Subtitle-Forge-macOS-Intel.zip \
+            subtitle-forge-linux/subtitle-forge-linux.tar.gz \
+            Subtitle-Forge-Windows/Subtitle-Forge-Windows.zip; do
+            if [ -f "$asset" ]; then
+              list="${list}${asset}"$'\n'
+            else
+              echo "::warning::$asset was not built — releasing without it"
+            fi
+          done
+          {
+            echo 'files<<EOF'
+            printf '%s' "$list"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          echo "Release assets:"
+          printf '%s' "$list"
+
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@v1
         with:
-          files: |
-            Subtitle-Forge-macOS-ARM64/Subtitle-Forge-macOS-ARM64.zip
-            Subtitle-Forge-macOS-Intel/Subtitle-Forge-macOS-Intel.zip
-            subtitle-forge-linux/subtitle-forge-linux.tar.gz
-            Subtitle-Forge-Windows/Subtitle-Forge-Windows.zip
+          files: ${{ steps.assets.outputs.files }}
           draft: false
           prerelease: false
           generate_release_notes: true
