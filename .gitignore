@@ -69,3 +69,19 @@ CLAUDE.md
 memory/
 MEMORY.md
 PROGRESS.md
+
+# Tooling home artifacts (agents/tools that run with the repo as HOME)
+.config/
+.local/
+.qwen/
+.subtitle-forge/
+Library/
+go/
+.gitconfig
+
+# Sandbox leftovers the mount cannot unlink (gofmt temps, build probes).
+# rm -rf .sandbox-junk from a machine whose filesystem allows deletes.
+.sandbox-junk/
+
+# Empty probe file that `go build .` in the repo root leaves behind
+gmmmkvsubsextract-go-tmp-umask

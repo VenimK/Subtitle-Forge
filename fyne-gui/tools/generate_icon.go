@@ -62,21 +62,21 @@ func drawLine(img *image.RGBA, x1, y1, x2, y2, thickness int, c color.RGBA) {
 	dx := float64(x2 - x1)
 	dy := float64(y2 - y1)
 	dist := math.Sqrt(dx*dx + dy*dy)
-	
+
 	if dist == 0 {
 		return
 	}
-	
+
 	dx /= dist
 	dy /= dist
-	
+
 	// Draw the line with thickness
 	for t := 0.0; t < dist; t += 0.5 {
 		x := int(float64(x1) + dx*t)
 		y := int(float64(y1) + dy*t)
-		
-		for i := -thickness/2; i <= thickness/2; i++ {
-			for j := -thickness/2; j <= thickness/2; j++ {
+
+		for i := -thickness / 2; i <= thickness/2; i++ {
+			for j := -thickness / 2; j <= thickness/2; j++ {
 				if i*i+j*j <= (thickness*thickness)/4 {
 					img.Set(x+i, y+j, c)
 				}

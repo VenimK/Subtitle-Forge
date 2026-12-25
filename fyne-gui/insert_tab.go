@@ -281,12 +281,12 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 		// always lands where the click said it should.
 		inPlace := replaceOriginal.Checked
 
-		// Clear out temp folders an earlier run was killed before it could remove,
-		// then remux into a hidden temporary folder in the same directory so the
-		// result can be moved into place afterwards - either under the derived
-		// output name, or over the original file when in-place replacement is on.
-		// The sweep runs on the worker goroutine below: ReadDir + RemoveAll on a
-		// network-mounted media directory must not block the UI.
+		// Remux into a hidden temporary folder in the same directory so the result
+		// can be moved into place afterwards - either under the derived output
+		// name, or over the original file when in-place replacement is on.
+		// Temp folders an earlier run was killed before it could remove are swept
+		// on the worker goroutine below: ReadDir + RemoveAll on a network-mounted
+		// media directory must not block the UI.
 		tmpDir, err := os.MkdirTemp(dir, ".subtitle-forge-*")
 		if err != nil {
 			AppLog("ERROR", "Could not create temporary directory: %v", err)
