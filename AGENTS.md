@@ -32,9 +32,8 @@ Pushing a `v*`/`V*` tag runs `.github/workflows/release.yml`. Bump all of these 
 
 Workflow facts worth knowing before editing it:
 
-- Matrix `output_name` / `artifact_name` are the names users download — renaming them breaks existing links.
-- `goarch:` takes Go's name (`amd64`), while `arch:` is the display name (`x86_64`). Mixing them fails the build.
-- The arm64 job cross-compiles on `macos-15-intel` (`CC="clang -target arm64-apple-macos13.0"`) because hosted arm64 runners are capacity-limited; keep the `file`-based architecture check.
+- Matrix `output_name` / `artifact_name` are the names users download — renaming them breaks existing links. The macOS pair is the exception: those two names are hardcoded in the build step and its upload steps, because one job now builds both arches.
+- One `macos-15-intel` job builds both macOS binaries — x86_64 natively, arm64 by cross-compiling (`CC="clang -target <arch>-apple-macos13.0"`) — after two matrix entries kept losing the runner queue. Go calls x86_64 `amd64`. When editing that step keep `GOARCH`/`CC` set per architecture inside the loop (a value leaking from the previous iteration builds the wrong binary), keep the `file`-based architecture check, and keep the `rm -rf "Subtitle Forge.app"` before each `fyne package`: both arches package into the same bundle directory.
 - `release` has `needs: build` with no `if:`, so one failed matrix job silently skips the release.
 - Fyne/fyne-tools CLI versions are pinned in the workflow on purpose; `@latest` has broken packaging before.
 - `setup-go` pins Go 1.22, but `fyne-gui/go.mod` requires 1.24.4 — the build works because `GOTOOLCHAIN` (default `auto`) fetches the newer toolchain. Don't "fix" this by lowering the module's Go version.

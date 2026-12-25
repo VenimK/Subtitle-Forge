@@ -15,17 +15,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # ONE macos-15-intel job builds BOTH macOS binaries: x86_64 natively
+          # and arm64 through the clang cross-compile in the build step below.
+          # Two separate intel jobs kept losing the runner queue (runs 128-130:
+          # cancelled after exactly 15 minutes, no steps, runner_id 0), so this
+          # halves the demand on the scarce macos-15-intel pool. The per-arch
+          # names and GOARCH values live in that step, not in the matrix.
           - os: macos-15-intel
-            output_name: subtitle-forge-mac-arm64
-            artifact_name: Subtitle-Forge-macOS-ARM64
-            arch: arm64
-            goarch: arm64
-            cross: true # Built on the Intel runner because arm64 runners are capacity-limited
-          - os: macos-15-intel
-            output_name: subtitle-forge-mac-x86_64
-            artifact_name: Subtitle-Forge-macOS-Intel
-            arch: x86_64
-            goarch: amd64 # Go calls the x86_64 architecture "amd64"
           - os: ubuntu-latest
             output_name: subtitle-forge-linux
             artifact_name: subtitle-forge-linux
@@ -85,65 +81,91 @@ jobs:
         shell: pwsh
         run: New-Item -ItemType Directory -Force -Path build
 
-      # Build macOS binaries (native for each architecture)
-      - name: Build macOS binary (${{ matrix.arch }})
+      # Build BOTH macOS binaries on this one runner: x86_64 natively and
+      # arm64 by cross-compiling. One macos-15-intel job instead of two,
+      # because the intel runner pool is the bottleneck. The artifact names
+      # below are the public download contract — keep them.
+      - name: Build macOS binaries (arm64 + x86_64)
         if: startsWith(matrix.os, 'macos')
         env:
           MACOSX_DEPLOYMENT_TARGET: "13.0"
           CGO_ENABLED: "1"
-          GOARCH: ${{ matrix.goarch }}
         working-directory: ./fyne-gui
         run: |
-          if [ "${{ matrix.arch }}" != "$(uname -m | sed 's/^aarch64$/arm64/')" ]; then
-            echo "Building macOS binary for ${{ matrix.arch }} by cross-compiling on ${{ matrix.os }}..."
-            export CC="clang -target arm64-apple-macos13.0"
-          else
-            echo "Building macOS binary natively for ${{ matrix.arch }}..."
-          fi
-          go build -ldflags="-X 'main.AppVersion=${{ github.ref_name }}'" -o build/${{ matrix.output_name }}
-          
-          # Verify the binary
-          file build/${{ matrix.output_name }}
-          case "$(file build/${{ matrix.output_name }})" in
-            *arm64*) built=arm64 ;;
-            *x86_64*) built=x86_64 ;;
-            *) built=unknown ;;
-          esac
-          if [ "$built" != "${{ matrix.arch }}" ]; then
-            echo "❌ Built binary is $built, expected ${{ matrix.arch }} — cross-compilation produced the wrong architecture"
-            exit 1
-          fi
-          echo "✅ macOS ${{ matrix.arch }} binary created successfully"
-          
-          # Create the .app bundle using fyne package
-          echo "Creating macOS app bundle for ${{ matrix.arch }}..."
-          fyne package -os darwin -icon assets/icon.png --id com.gmm.subtitleforge -name "Subtitle Forge" -exe build/${{ matrix.output_name }}
-          
-          # Verify the app bundle was created
-          if [ -d "Subtitle Forge.app" ]; then
-            echo "✅ macOS ${{ matrix.arch }} app bundle created successfully"
-            file "Subtitle Forge.app/Contents/MacOS/${{ matrix.output_name }}"
-            
-            # Copy installation scripts into the app bundle
-            echo "Copying installation scripts into app bundle..."
-            cp install_vobsub2srt.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  install_vobsub2srt.sh not found"
-            cp install_pgsrip.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  install_pgsrip.sh not found"
-            cp install_tessdata.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  install_tessdata.sh not found"
-            # Copy new Whisper and LibreTranslate scripts from root directory
-            cp ../Whisper-mac-coreml.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  Whisper-mac-coreml.sh not found"
-            cp ../Libre-mac.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  Libre-mac.sh not found"
-            cp ../batch_translate.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  batch_translate.sh not found"
-            chmod +x "Subtitle Forge.app/Contents/MacOS/"*.sh 2>/dev/null || true
-            echo "✅ Installation scripts copied"
-            
-            # Create zip archive
-            zip -r ${{ matrix.artifact_name }}.zip "Subtitle Forge.app"
-            echo "✅ macOS ${{ matrix.arch }} archive created"
-            ls -la ${{ matrix.artifact_name }}.zip
-          else
-            echo "❌ Failed to create macOS app bundle"
-            exit 1
-          fi
+          HOST_ARCH="$(uname -m | sed 's/^aarch64$/arm64/')"
+          echo "Runner architecture: $HOST_ARCH"
+
+          build_macos() {
+            arch="$1"
+            goarch="$2" # Go calls the x86_64 architecture "amd64"
+            output_name="$3"
+            artifact_name="$4"
+
+            # Set per architecture: a leaked GOARCH or CC from the previous
+            # iteration would build the wrong binary.
+            export GOARCH="$goarch"
+            if [ "$arch" = "$HOST_ARCH" ]; then
+              echo "Building macOS $arch natively on $HOST_ARCH..."
+              unset CC
+            else
+              echo "Cross-compiling macOS $arch on $HOST_ARCH..."
+              export CC="clang -target ${arch}-apple-macos13.0"
+            fi
+
+            go build -ldflags="-X 'main.AppVersion=${{ github.ref_name }}'" -o "build/${output_name}"
+
+            # Verify the binary
+            file "build/${output_name}"
+            case "$(file "build/${output_name}")" in
+              *arm64*) built=arm64 ;;
+              *x86_64*) built=x86_64 ;;
+              *) built=unknown ;;
+            esac
+            if [ "$built" != "$arch" ]; then
+              echo "❌ Built binary is $built, expected $arch — cross-compilation produced the wrong architecture"
+              exit 1
+            fi
+            echo "✅ macOS $arch binary created successfully"
+
+            # Create the .app bundle using fyne package. Clear the previous
+            # bundle first: both arches package into the same "Subtitle
+            # Forge.app" directory and fyne package does not remove stale
+            # files, so the second zip would carry the first arch's binary.
+            rm -rf "Subtitle Forge.app"
+            echo "Creating macOS app bundle for $arch..."
+            fyne package -os darwin -icon assets/icon.png --id com.gmm.subtitleforge -name "Subtitle Forge" -exe "build/${output_name}"
+
+            # Verify the app bundle was created
+            if [ -d "Subtitle Forge.app" ]; then
+              echo "✅ macOS $arch app bundle created successfully"
+              file "Subtitle Forge.app/Contents/MacOS/${output_name}"
+
+              # Copy installation scripts into the app bundle
+              echo "Copying installation scripts into app bundle..."
+              cp install_vobsub2srt.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  install_vobsub2srt.sh not found"
+              cp install_pgsrip.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  install_pgsrip.sh not found"
+              cp install_tessdata.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  install_tessdata.sh not found"
+              # Copy new Whisper and LibreTranslate scripts from root directory
+              cp ../Whisper-mac-coreml.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  Whisper-mac-coreml.sh not found"
+              cp ../Libre-mac.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  Libre-mac.sh not found"
+              cp ../batch_translate.sh "Subtitle Forge.app/Contents/MacOS/" 2>/dev/null || echo "⚠️  batch_translate.sh not found"
+              chmod +x "Subtitle Forge.app/Contents/MacOS/"*.sh 2>/dev/null || true
+              echo "✅ Installation scripts copied"
+
+              # Create zip archive
+              zip -r "${artifact_name}.zip" "Subtitle Forge.app"
+              echo "✅ macOS $arch archive created"
+              ls -la "${artifact_name}.zip"
+            else
+              echo "❌ Failed to create macOS app bundle for $arch"
+              exit 1
+            fi
+          }
+
+          # x86_64 first: it is the native build on this runner, so the most
+          # likely-to-succeed artifact lands before the cross-compile.
+          build_macos x86_64 amd64 subtitle-forge-mac-x86_64 Subtitle-Forge-macOS-Intel
+          build_macos arm64  arm64 subtitle-forge-mac-arm64  Subtitle-Forge-macOS-ARM64
 
       # Build and package application (Linux) 
       - name: Build and package application (Linux)
@@ -318,12 +340,22 @@ jobs:
           Compress-Archive -Path (Join-Path $stagingDir "*") -DestinationPath "${{ matrix.artifact_name }}.zip" -Force
 
       # Upload artifacts
-      - name: Upload macOS app
+      # The single macOS job builds both arches, so it uploads both zips under
+      # the two artifact names the release job below expects.
+      - name: Upload macOS Intel app
         if: startsWith(matrix.os, 'macos')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ./fyne-gui/${{ matrix.artifact_name }}.zip
+          name: Subtitle-Forge-macOS-Intel
+          path: ./fyne-gui/Subtitle-Forge-macOS-Intel.zip
+          retention-days: 1
+
+      - name: Upload macOS ARM64 app
+        if: startsWith(matrix.os, 'macos')
+        uses: actions/upload-artifact@v4
+        with:
+          name: Subtitle-Forge-macOS-ARM64
+          path: ./fyne-gui/Subtitle-Forge-macOS-ARM64.zip
           retention-days: 1
 
       - name: Upload Windows ZIP artifact
