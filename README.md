@@ -1,4 +1,4 @@
-# Subtitle Forge V2.5.4
+# Subtitle Forge V2.5.5
 > Powerful subtitle extraction, conversion, translation, and transcription for **macOS**, **Windows**, and **Linux**.
 > [![GitHub Release](https://img.shields.io/github/v/release/VenimK/Subtitle-Forge)](https://github.com/VenimK/Subtitle-Forge/releases/latest)
 > [![GitHub Release Date](https://img.shields.io/github/release-date/VenimK/Subtitle-Forge?style=flat)](https://github.com/VenimK/Subtitle-Forge/releases)
@@ -352,6 +352,10 @@ Typical outputs:
 
 - macOS: `./build/subtitle-forge-mac`
 - Linux: `./build/subtitle-forge-linux`
+
+## What's new in V2.5.5
+
+- **Insert:** the cleanup of abandoned temp folders no longer runs on the UI thread. On a network-mounted media directory the scan could freeze the window for the duration of the delete; it now runs on the remux worker, before the remux starts
 
 ## What's new in V2.5.4
 
