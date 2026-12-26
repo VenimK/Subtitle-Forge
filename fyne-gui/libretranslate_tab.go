@@ -161,6 +161,14 @@ func createLibreTranslateTab(w fyne.Window, a fyne.App) *fyne.Container {
 	})
 	selectInputBtn.Importance = widget.HighImportance
 
+	// Visual drop zone: main.go's window-level drop handler for this tab calls
+	// libreTranslateSetInputFile/libreTranslateAddInputFile; this area mirrors
+	// the selection and shows where to drop SRT files.
+	libreDropZone := NewFileDropArea("Drop SRT files here", []string{".srt"}, func(path string) {
+		libreTranslateAddInputFile(path)
+	})
+	libreDropZone.SetMinSize(fyne.NewSize(300, 50))
+
 	outputDir := ""
 	outputLabel := widget.NewLabel(T("libre.output_same_dir"))
 	outputLabel.Wrapping = fyne.TextWrapWord
@@ -702,6 +710,7 @@ end tell`, absScript)
 		widget.NewLabel("Input"),
 		inputLabel,
 		container.NewHBox(selectInputBtn, clearBtn, layout.NewSpacer()),
+		libreDropZone,
 		fileListScroll,
 		widget.NewSeparator(),
 		widget.NewLabel("Languages"),

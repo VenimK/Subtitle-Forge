@@ -211,6 +211,25 @@ func createExtractSubtitlesTab(w fyne.Window, a fyne.App) (*fyne.Container, *Ext
 		result.SetText("Select video file(s) to begin.")
 	})
 
+	// Visual drop zone: main.go delegates the window-level drop handler for
+	// this tab to extractWidgets.OnDropped; this area mirrors the selection
+	// and shows where to drop video files.
+	extractDropZone := NewFileDropArea(T("extract.drop_files"), VideoFileExtensions(), func(path string) {
+		batchMode = false
+		mkvFiles = []string{}
+		fileList.Refresh()
+		fileListContainer.Hide()
+		mkvPath = path
+		selectedFile.SetText(mkvPath)
+		outDir = filepath.Dir(mkvPath)
+		selectedDir.SetText(outDir)
+		trackItems = []*TrackItem{}
+		trackList.Objects = nil
+		refreshTrackList(trackList, trackListScroll)
+		result.SetText(setLogMessage(LogInfo, "Video File Loaded", "Video file dropped. Output directory automatically set to file location. Click 'Load Tracks' to analyze the file."))
+	})
+	extractDropZone.SetMinSize(fyne.NewSize(300, 50))
+
 	dirBtn := widget.NewButton(T("extract.select_dir"), func() {
 		dialog.ShowFolderOpen(func(uri fyne.ListableURI, err error) {
 			if err != nil || uri == nil {
@@ -293,6 +312,7 @@ func createExtractSubtitlesTab(w fyne.Window, a fyne.App) (*fyne.Container, *Ext
 		titleLabel,
 		fileButtonRow,
 		selectedFile,
+		extractDropZone,
 		fileListContainer,
 		dirBtn,
 		selectedDir,

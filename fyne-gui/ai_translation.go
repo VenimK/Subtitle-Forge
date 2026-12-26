@@ -821,6 +821,14 @@ func createAITranslationTab(w fyne.Window, a fyne.App) *fyne.Container {
 		}, w)
 	})
 
+	// Visual drop zone: main.go's window-level drop handler for this tab calls
+	// aiTranslationAddFile; this area mirrors the selection and shows where to
+	// drop subtitle files.
+	aiDropZone := NewFileDropArea("Drop subtitle files here", []string{".srt", ".ass", ".ssa", ".vtt", ".sub"}, func(path string) {
+		addFileFromDragDrop(path)
+	})
+	aiDropZone.SetMinSize(fyne.NewSize(300, 50))
+
 	// Batch file selection
 	selectBatchBtn := widget.NewButton(T("ai.select_batch"), func() {
 		dialog.ShowFolderOpen(func(uri fyne.ListableURI, err error) {
@@ -1073,6 +1081,7 @@ func createAITranslationTab(w fyne.Window, a fyne.App) *fyne.Container {
 		widget.NewLabel("Input Files"),
 		inputLabel,
 		container.NewHBox(selectSingleBtn, selectBatchBtn),
+		aiDropZone,
 		fileListScroll,
 		widget.NewSeparator(),
 

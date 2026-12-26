@@ -107,6 +107,14 @@ func createWhisperTranscribeTab(w fyne.Window, a fyne.App) *fyne.Container {
 	})
 	selectInputBtn.Importance = widget.HighImportance
 
+	// Visual drop zone: main.go's window-level drop handler for this tab calls
+	// whisperTranscribeSetInputFile; this area mirrors the selection and shows
+	// where to drop the media file.
+	whisperDropZone := NewFileDropArea("Drop media file here", []string{".mkv", ".mp4", ".m4v", ".avi", ".mov", ".mp3", ".wav", ".m4a", ".flac", ".ogg"}, func(path string) {
+		whisperTranscribeSetInputFile(path)
+	})
+	whisperDropZone.SetMinSize(fyne.NewSize(300, 50))
+
 	outputDir := ""
 	outputLabel := widget.NewLabel(T("whisper.output_same_dir"))
 	outputLabel.Wrapping = fyne.TextWrapWord
@@ -1507,6 +1515,7 @@ func createWhisperTranscribeTab(w fyne.Window, a fyne.App) *fyne.Container {
 		widget.NewLabel("Input"),
 		inputLabel,
 		selectInputBtn,
+		whisperDropZone,
 		widget.NewSeparator(),
 		widget.NewLabel("Output"),
 		outputLabel,

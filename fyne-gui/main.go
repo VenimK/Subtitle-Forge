@@ -497,10 +497,8 @@ func main() {
 	insertTabContent, insertWidgets := createInsertSubtitlesTab(w)
 	insertMkvFileLabel := insertWidgets.MkvFileLabel
 	insertSubtitleFileLabel := insertWidgets.SubtitleFileLabel
-	mkvDropLabel := insertWidgets.MkvDropLabel
-	subtitleDropLabel := insertWidgets.SubtitleDropLabel
-	mkvDropArea := insertWidgets.MkvDropArea
-	subtitleDropArea := insertWidgets.SubtitleDropArea
+	mkvDropZone := insertWidgets.MkvDropZone
+	subtitleDropZone := insertWidgets.SubtitleDropZone
 
 	// Create settings tab content
 	settingsTabContent := createSettingsTab(a, w, dependencyButtons)
@@ -534,6 +532,10 @@ func main() {
 	logsTabContent := createLogsTab(w)
 	logsScroll := container.NewScroll(logsTabContent)
 
+	// Create Utilities tab (was implemented but never wired into the app)
+	utilitiesTabContent, setUtilitiesMkvFile, setUtilitiesSrtFile, utilitiesMkvDropZone, utilitiesSrtDropZone := createUtilitiesTab(nil)
+	utilitiesScroll := container.NewScroll(utilitiesTabContent)
+
 	// Create tabs with scrollable content
 	tabs := container.NewAppTabs(
 		container.NewTabItem("📂 "+T("tab.extract"), extractScroll),
@@ -542,6 +544,7 @@ func main() {
 		container.NewTabItem("🎙️ "+T("tab.whisper"), whisperScroll),
 		container.NewTabItem("🌍 "+T("tab.libre"), libreTranslateScroll),
 		container.NewTabItem("🤖 "+T("tab.ai_translate"), aiTranslationScroll),
+		container.NewTabItem("🛠️ "+T("tab.utilities"), utilitiesScroll),
 		container.NewTabItem("📋 "+T("tab.logs"), logsScroll),
 		container.NewTabItem("⚙️ "+T("tab.settings"), settingsScroll),
 	)
@@ -560,9 +563,9 @@ func main() {
 					if IsVideoFile(filePath) {
 						// Handle video file drop (MKV, MP4, M4V)
 						insertMkvFileLabel.SetText(filePath)
-						mkvDropLabel.SetText(filepath.Base(filePath))
-						mkvDropArea.FillColor = color.NRGBA{R: 100, G: 200, B: 100, A: 100}
-						mkvDropArea.Refresh()
+						mkvDropZone.fileLabel.SetText(filepath.Base(filePath))
+						mkvDropZone.rect.FillColor = color.NRGBA{R: 100, G: 200, B: 100, A: 100}
+						mkvDropZone.Refresh()
 						a.SendNotification(&fyne.Notification{
 							Title:   "File Dropped",
 							Content: "Video file loaded: " + filepath.Base(filePath),
@@ -570,9 +573,9 @@ func main() {
 					} else if IsSubtitleFile(filePath) {
 						// Handle subtitle file drop
 						insertSubtitleFileLabel.SetText(filePath)
-						subtitleDropLabel.SetText(filepath.Base(filePath))
-						subtitleDropArea.FillColor = color.NRGBA{R: 100, G: 200, B: 100, A: 100}
-						subtitleDropArea.Refresh()
+						subtitleDropZone.fileLabel.SetText(filepath.Base(filePath))
+						subtitleDropZone.rect.FillColor = color.NRGBA{R: 100, G: 200, B: 100, A: 100}
+						subtitleDropZone.Refresh()
 						a.SendNotification(&fyne.Notification{
 							Title:   "File Dropped",
 							Content: "Subtitle file loaded: " + filepath.Base(filePath),
@@ -754,6 +757,45 @@ func main() {
 		} else if tab.Text == "📂 "+T("tab.extract") {
 			// Delegate to extract tab's drag-and-drop handler
 			w.SetOnDropped(extractWidgets.OnDropped)
+		} else if tab.Text == "🛠️ "+T("tab.utilities") {
+			// Drag & drop for the Utilities tab: MKV files feed the MKV
+			// operations, subtitle files feed the SRT operations. The visual
+			// drop zones in the tab mirror the selection themselves.
+			w.SetOnDropped(func(pos fyne.Position, uris []fyne.URI) {
+				if len(uris) == 0 {
+					return
+				}
+				filePath := uris[0].Path()
+				if filePath == "" {
+					return
+				}
+
+				switch {
+				case strings.EqualFold(filepath.Ext(filePath), ".mkv"):
+					setUtilitiesMkvFile(filePath)
+					utilitiesMkvDropZone.fileLabel.SetText(filepath.Base(filePath))
+					utilitiesMkvDropZone.rect.FillColor = color.NRGBA{R: 100, G: 200, B: 100, A: 100}
+					utilitiesMkvDropZone.Refresh()
+					a.SendNotification(&fyne.Notification{
+						Title:   "MKV File Loaded",
+						Content: "Loaded for utilities: " + filepath.Base(filePath),
+					})
+				case IsSubtitleFile(filePath):
+					setUtilitiesSrtFile(filePath)
+					utilitiesSrtDropZone.fileLabel.SetText(filepath.Base(filePath))
+					utilitiesSrtDropZone.rect.FillColor = color.NRGBA{R: 100, G: 200, B: 100, A: 100}
+					utilitiesSrtDropZone.Refresh()
+					a.SendNotification(&fyne.Notification{
+						Title:   "Subtitle File Loaded",
+						Content: "Loaded for SRT utilities: " + filepath.Base(filePath),
+					})
+				default:
+					a.SendNotification(&fyne.Notification{
+						Title:   "Invalid File",
+						Content: "Please drop an MKV or subtitle file.",
+					})
+				}
+			})
 		}
 	}
 	w.SetContent(tabs)

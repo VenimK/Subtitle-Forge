@@ -1627,7 +1627,8 @@ func createConvertSubtitlesTab(w fyne.Window) (*fyne.Container, func(string), fu
 	})
 	convertBtn.Importance = widget.HighImportance
 
-	// Layout
+	// Layout — convertDropZone is declared further down, after loadDroppedFile
+	// (the drop-zone callback calls it), and spliced into this VBox there.
 	fileSelectionGroup := widget.NewCard("Input Files", "", container.NewVBox(
 		container.NewHBox(inputBtn, batchBtn, clearBtn),
 		inputLabel,
@@ -1747,6 +1748,24 @@ func createConvertSubtitlesTab(w fyne.Window) (*fyne.Container, func(string), fu
 		inputLabel.SetText(fmt.Sprintf("%d subtitle files selected for batch conversion", len(convertFiles)))
 		convertResult.SetText("Multiple files loaded for batch conversion. Select output format and click 'Convert Subtitle' to begin.")
 	}
+
+	// Visual drop zone: main.go's window-level drop handler for this tab calls
+	// loadDroppedFile/loadDroppedFiles; this area mirrors the selection and
+	// shows where to drop subtitle files.
+	convertDropZone := NewFileDropArea("Drop subtitle files here", []string{".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx"}, func(path string) {
+		loadDroppedFile(path)
+	})
+	convertDropZone.SetMinSize(fyne.NewSize(300, 50))
+
+	// Splice the drop zone into the input card's VBox, between the input label
+	// and the file list (the card was declared earlier, before loadDroppedFile).
+	// The VBox holds [buttonRow, inputLabel, convertFileListScroll].
+	fileSelectionBox := fileSelectionGroup.Content.(*fyne.Container)
+	fileSelectionBox.Objects = append(
+		fileSelectionBox.Objects[:2],
+		append([]fyne.CanvasObject{convertDropZone}, fileSelectionBox.Objects[2:]...)...,
+	)
+	fileSelectionBox.Refresh()
 
 	convertTabContent := container.NewVBox(
 		container.NewPadded(convertTitle),

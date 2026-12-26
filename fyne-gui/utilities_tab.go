@@ -18,7 +18,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-func createUtilitiesTab(result *widget.Label) *fyne.Container {
+func createUtilitiesTab(result *widget.Label) (*fyne.Container, func(string), func(string), *FileDropArea, *FileDropArea) {
 	// Create a new Label for utilities tab results
 	utilitiesResult := widget.NewLabel(T("extract.results_placeholder"))
 	utilitiesResult.Wrapping = fyne.TextWrapWord
@@ -268,16 +268,43 @@ func createUtilitiesTab(result *widget.Label) *fyne.Container {
 		)
 	})
 
+	// Drag-and-drop setters: main.go wires these into the window-level drop
+	// handler for this tab (the same pattern the other tabs use). They do what
+	// the Select buttons do, minus the file dialog.
+	setMkvFile := func(path string) {
+		mkvFileLabel.SetText(path)
+		utilitiesResult.SetText(setLogMessage(LogInfo, "MKV File Selected", "Selected MKV file: "+path))
+	}
+	setSrtFile := func(path string) {
+		srtFileLabel.SetText(path)
+		utilitiesResult.SetText(setLogMessage(LogInfo, "SRT File Selected", "Selected SRT file: "+path))
+	}
+
+	// Visual drop zones (FileDropArea) so the tab shows where to drop files,
+	// like the Insert tab's rectangles. The window-level handler in main.go is
+	// what actually receives the drop; these areas mirror the selection.
+	mkvDropZone := NewFileDropArea(T("utilities.drop_mkv"), []string{".mkv"}, func(path string) {
+		setMkvFile(path)
+	})
+	mkvDropZone.SetMinSize(fyne.NewSize(300, 50))
+
+	srtDropZone := NewFileDropArea("Drop SRT File Here", []string{".srt"}, func(path string) {
+		setSrtFile(path)
+	})
+	srtDropZone.SetMinSize(fyne.NewSize(300, 50))
+
 	// Create layout for the Utilities tab
 	mkvSection := container.NewVBox(
 		widget.NewLabelWithStyle(T("utilities.title"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		container.NewHBox(selectMkvBtn, mkvFileLabel),
+		mkvDropZone,
 		container.NewHBox(mkvInfoBtn, mkvExtractChaptersBtn),
 	)
 
 	srtSection := container.NewVBox(
 		widget.NewLabelWithStyle("SRT Utilities", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		container.NewHBox(selectSrtBtn, srtFileLabel),
+		srtDropZone,
 		container.NewHBox(srtFixEncodingBtn, srtFixTimingBtn),
 	)
 
@@ -290,7 +317,7 @@ func createUtilitiesTab(result *widget.Label) *fyne.Container {
 		utilitiesResultScroll,
 	)
 
-	return utilitiesTabContent
+	return utilitiesTabContent, setMkvFile, setSrtFile, mkvDropZone, srtDropZone
 }
 
 // Helper function to copy a file

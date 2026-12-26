@@ -22,10 +22,8 @@ import (
 type InsertTabWidgets struct {
 	MkvFileLabel      *widget.Label
 	SubtitleFileLabel *widget.Label
-	MkvDropLabel      *widget.Label
-	SubtitleDropLabel *widget.Label
-	MkvDropArea       *canvas.Rectangle
-	SubtitleDropArea  *canvas.Rectangle
+	MkvDropZone       *FileDropArea
+	SubtitleDropZone  *FileDropArea
 }
 
 // createInsertSubtitlesTab creates the Insert Subtitles tab content and returns
@@ -406,29 +404,25 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	// Create layout for subtitle insertion tab
 	insertTitleLabel := widget.NewLabelWithStyle(T("insert.title"), fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 
-	// Create visual drop areas (these are just for visual indication, actual drop handling is at window level)
-	mkvDropArea := canvas.NewRectangle(color.NRGBA{R: 200, G: 200, B: 200, A: 100})
-	mkvDropLabel := widget.NewLabelWithStyle(T("insert.drop_video"), fyne.TextAlignCenter, fyne.TextStyle{})
-	mkvDropContainer := container.NewStack(
-		mkvDropArea,
-		mkvDropLabel,
-	)
-	mkvDropContainer.Resize(fyne.NewSize(300, 60))
+	// Visual drop areas (FileDropArea). The window-level drop handler in main.go
+	// is what actually receives the drop; these areas mirror the selection and
+	// give hover/colour feedback.
+	mkvDropZone := NewFileDropArea(T("insert.drop_video"), VideoFileExtensions(), func(path string) {
+		insertMkvFileLabel.SetText(path)
+	})
+	mkvDropZone.SetMinSize(fyne.NewSize(300, 50))
 
-	subtitleDropArea := canvas.NewRectangle(color.NRGBA{R: 200, G: 200, B: 200, A: 100})
-	subtitleDropLabel := widget.NewLabelWithStyle(T("insert.drop_subtitle"), fyne.TextAlignCenter, fyne.TextStyle{})
-	subtitleDropContainer := container.NewStack(
-		subtitleDropArea,
-		subtitleDropLabel,
-	)
-	subtitleDropContainer.Resize(fyne.NewSize(300, 60))
+	subtitleDropZone := NewFileDropArea(T("insert.drop_subtitle"), SupportedSubtitleExts, func(path string) {
+		insertSubtitleFileLabel.SetText(path)
+	})
+	subtitleDropZone.SetMinSize(fyne.NewSize(300, 50))
 
 	// Group file selection
 	fileSelectionGroup := widget.NewCard(T("insert.file_selection"), "", container.NewVBox(
 		container.NewHBox(selectInsertMkvBtn, insertMkvFileLabel),
-		mkvDropContainer,
+		mkvDropZone,
 		container.NewHBox(selectInsertSubtitleBtn, insertSubtitleFileLabel),
-		subtitleDropContainer,
+		subtitleDropZone,
 	))
 
 	// Group subtitle options
@@ -612,10 +606,8 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	widgets := &InsertTabWidgets{
 		MkvFileLabel:      insertMkvFileLabel,
 		SubtitleFileLabel: insertSubtitleFileLabel,
-		MkvDropLabel:      mkvDropLabel,
-		SubtitleDropLabel: subtitleDropLabel,
-		MkvDropArea:       mkvDropArea,
-		SubtitleDropArea:  subtitleDropArea,
+		MkvDropZone:       mkvDropZone,
+		SubtitleDropZone:  subtitleDropZone,
 	}
 
 	return insertTabContent, widgets
