@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"image/color"
 	"os"
 	"path/filepath"
 	"sort"
@@ -10,11 +9,11 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/storage"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -153,17 +152,9 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	})
 	customLangDropdown.SetSelected("eng")
 
-	// Create a high-contrast container for the dropdown
-	padded := container.NewPadded(customLangDropdown)
-	langCodeContainer := container.NewMax(
-		// Light background rectangle for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Add the dropdown directly
-		padded,
-	)
-
-	// Create a card with the high-contrast container
-	langCodeCard := widget.NewCard("", "", langCodeContainer)
+	// Create a card for the dropdown; the select's own themed background
+	// replaces the old fixed light-grey rectangle.
+	langCodeCard := widget.NewCard("", "", container.NewPadded(customLangDropdown))
 
 	// Initially hide both elements
 	customLangDropdown.Hide()
@@ -429,83 +420,49 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	// Set placeholders with extra spaces to make input fields wider
 	trackNameEntry.SetPlaceHolder("Enter track name...                                                ")
 
-	// Create section titles with explicit styling for guaranteed readability
-	languageTitleContainer := container.NewMax(
-		// Light background for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Bold text with dark color for maximum readability
-		canvas.NewText(T("insert.language_settings"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	languageTitleContainer.Objects[1].(*canvas.Text).TextSize = 16
-	languageTitleContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
+	// Create section titles with explicit styling for guaranteed readability.
+	// No background rectangle: on dark themes the fixed light-grey band read as
+	// a white stripe. Bold heading text on the themed background is readable too.
+	languageTitle := widget.NewLabelWithStyle(T("insert.language_settings"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	languageTitle.SizeName = theme.SizeNameHeadingText
 
-	trackOptionsTitleContainer := container.NewMax(
-		// Light background for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Bold text with dark color for maximum readability
-		canvas.NewText(T("insert.track_options"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	trackOptionsTitleContainer.Objects[1].(*canvas.Text).TextSize = 16
-	trackOptionsTitleContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
+	trackOptionsTitle := widget.NewLabelWithStyle(T("insert.track_options"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	trackOptionsTitle.SizeName = theme.SizeNameHeadingText
 
 	// Create separator for visual distinction
 	languageSeparator := widget.NewSeparator()
 	trackOptionsSeparator := widget.NewSeparator()
 
 	// Create form layout for better alignment of labels and inputs with enhanced readability
-	// Create labels with explicit styling for guaranteed readability
-	languageLabelContainer := container.NewMax(
-		// Light background for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Bold text with dark color for maximum readability
-		canvas.NewText(T("insert.language"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	languageLabelContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
+	languageLabel := widget.NewLabelWithStyle(T("insert.language"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	langCodeLabel := widget.NewLabelWithStyle(T("insert.language_code"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	trackNameLabel := widget.NewLabelWithStyle(T("insert.track_name"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 
-	langCodeLabelContainer := container.NewMax(
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		canvas.NewText(T("insert.language_code"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	langCodeLabelContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
+	// Create a card for the track name entry. The entry already has its own
+	// themed input background, so the old fixed light-grey rectangle behind it
+	// only showed as a white band on dark themes.
+	trackNameCard := widget.NewCard("", "", container.NewPadded(trackNameEntry))
 
-	trackNameLabelContainer := container.NewMax(
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		canvas.NewText(T("insert.track_name"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	trackNameLabelContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
-
-	// Create a high-contrast container for the track name entry
-	trackNamePadded := container.NewPadded(trackNameEntry)
-	trackNameContainer := container.NewMax(
-		// Light background rectangle for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Add the entry directly
-		trackNamePadded,
-	)
-
-	// Create a card with the high-contrast container
-	trackNameCard := widget.NewCard("", "", trackNameContainer)
-
-	// Create form layout with high-contrast labels
+	// Create form layout with labels
 	languageForm := container.New(layout.NewFormLayout(),
-		languageLabelContainer,
+		languageLabel,
 		langDropdown,
-		langCodeLabelContainer,
+		langCodeLabel,
 		langCodeCard, // Using the card we created earlier
-		trackNameLabelContainer,
+		trackNameLabel,
 		trackNameCard,
 	)
 
 	// Create a container for the language section with title, separator, and form
 	languageSection := container.NewVBox(
-		languageTitleContainer,
+		languageTitle,
 		languageSeparator,
 		languageForm,
 	)
 
 	// Group track options with separator for visual distinction
 	trackOptionsContainer := container.NewVBox(
-		trackOptionsTitleContainer,
+		trackOptionsTitle,
 		trackOptionsSeparator,
 		defaultTrack,
 		forcedTrack,
@@ -524,48 +481,28 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	outputNameEntry.SetPlaceHolder("Enter output filename (leave empty to use original filename)...                                         ")
 
 	// Create output title with explicit styling for guaranteed readability
-	outputTitleContainer := container.NewMax(
-		// Light background for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Bold text with dark color for maximum readability
-		canvas.NewText(T("insert.output_config"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	outputTitleContainer.Objects[1].(*canvas.Text).TextSize = 16
-	outputTitleContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
+	outputTitle := widget.NewLabelWithStyle(T("insert.output_config"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	outputTitle.SizeName = theme.SizeNameHeadingText
 
 	// Create a separator for visual distinction
 	outputSeparator := widget.NewSeparator()
 
 	// Create output filename label with explicit styling for guaranteed readability
-	outputFilenameLabelContainer := container.NewMax(
-		// Light background for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Bold text with dark color for maximum readability
-		canvas.NewText(T("insert.output_filename"), color.NRGBA{R: 0, G: 0, B: 0, A: 255}),
-	)
-	outputFilenameLabelContainer.Objects[1].(*canvas.Text).TextStyle.Bold = true
+	outputFilenameLabel := widget.NewLabelWithStyle(T("insert.output_filename"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 
-	// Create a high-contrast container for the output filename entry
-	outputNamePadded := container.NewPadded(outputNameEntry)
-	outputNameContainer := container.NewMax(
-		// Light background rectangle for contrast
-		canvas.NewRectangle(color.NRGBA{R: 240, G: 240, B: 240, A: 255}),
-		// Add the entry directly
-		outputNamePadded,
-	)
+	// Create a card for the output filename entry; the entry's own themed input
+	// background replaces the old fixed light-grey rectangle.
+	outputNameCard := widget.NewCard("", "", container.NewPadded(outputNameEntry))
 
-	// Create a card with the high-contrast container
-	outputNameCard := widget.NewCard("", "", outputNameContainer)
-
-	// Create form layout for better alignment with high-contrast labels
+	// Create form layout for better alignment with labels
 	outputForm := container.New(layout.NewFormLayout(),
-		outputFilenameLabelContainer,
+		outputFilenameLabel,
 		outputNameCard,
 	)
 
 	// Create a container for the output section with title and separator
 	outputSection := container.NewVBox(
-		outputTitleContainer,
+		outputTitle,
 		outputSeparator,
 		outputForm,
 	)
