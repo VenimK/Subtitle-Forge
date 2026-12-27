@@ -113,7 +113,7 @@ func createWhisperTranscribeTab(w fyne.Window, a fyne.App) *fyne.Container {
 	whisperDropZone := NewFileDropArea("Drop media file here", []string{".mkv", ".mp4", ".m4v", ".avi", ".mov", ".mp3", ".wav", ".m4a", ".flac", ".ogg"}, func(path string) {
 		whisperTranscribeSetInputFile(path)
 	})
-	whisperDropZone.SetMinSize(fyne.NewSize(0, 50))
+	whisperDropZone.SetMinSize(fyne.NewSize(360, 50))
 
 	outputDir := ""
 	outputLabel := widget.NewLabel(T("whisper.output_same_dir"))
@@ -1515,7 +1515,7 @@ func createWhisperTranscribeTab(w fyne.Window, a fyne.App) *fyne.Container {
 		widget.NewLabel("Input"),
 		inputLabel,
 		selectInputBtn,
-		whisperDropZone,
+		container.NewHBox(whisperDropZone, layout.NewSpacer()),
 		widget.NewSeparator(),
 		widget.NewLabel("Output"),
 		outputLabel,

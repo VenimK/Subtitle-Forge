@@ -228,7 +228,7 @@ func createExtractSubtitlesTab(w fyne.Window, a fyne.App) (*fyne.Container, *Ext
 		refreshTrackList(trackList, trackListScroll)
 		result.SetText(setLogMessage(LogInfo, "Video File Loaded", "Video file dropped. Output directory automatically set to file location. Click 'Load Tracks' to analyze the file."))
 	})
-	extractDropZone.SetMinSize(fyne.NewSize(0, 50))
+	extractDropZone.SetMinSize(fyne.NewSize(360, 50))
 
 	dirBtn := widget.NewButton(T("extract.select_dir"), func() {
 		dialog.ShowFolderOpen(func(uri fyne.ListableURI, err error) {
@@ -312,7 +312,7 @@ func createExtractSubtitlesTab(w fyne.Window, a fyne.App) (*fyne.Container, *Ext
 		titleLabel,
 		fileButtonRow,
 		selectedFile,
-		extractDropZone,
+		container.NewHBox(extractDropZone, layout.NewSpacer()),
 		fileListContainer,
 		container.NewHBox(dirBtn, layout.NewSpacer()),
 		selectedDir,

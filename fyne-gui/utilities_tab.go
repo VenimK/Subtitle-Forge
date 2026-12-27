@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/widget"
 )
@@ -286,25 +287,25 @@ func createUtilitiesTab(result *widget.Label) (*fyne.Container, func(string), fu
 	mkvDropZone := NewFileDropArea(T("utilities.drop_mkv"), []string{".mkv"}, func(path string) {
 		setMkvFile(path)
 	})
-	mkvDropZone.SetMinSize(fyne.NewSize(0, 50))
+	mkvDropZone.SetMinSize(fyne.NewSize(360, 50))
 
 	srtDropZone := NewFileDropArea("Drop SRT File Here", []string{".srt"}, func(path string) {
 		setSrtFile(path)
 	})
-	srtDropZone.SetMinSize(fyne.NewSize(0, 50))
+	srtDropZone.SetMinSize(fyne.NewSize(360, 50))
 
 	// Create layout for the Utilities tab
 	mkvSection := container.NewVBox(
 		widget.NewLabelWithStyle(T("utilities.title"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		container.NewHBox(selectMkvBtn, mkvFileLabel),
-		mkvDropZone,
+		container.NewHBox(mkvDropZone, layout.NewSpacer()),
 		container.NewHBox(mkvInfoBtn, mkvExtractChaptersBtn),
 	)
 
 	srtSection := container.NewVBox(
 		widget.NewLabelWithStyle("SRT Utilities", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		container.NewHBox(selectSrtBtn, srtFileLabel),
-		srtDropZone,
+		container.NewHBox(srtDropZone, layout.NewSpacer()),
 		container.NewHBox(srtFixEncodingBtn, srtFixTimingBtn),
 	)
 

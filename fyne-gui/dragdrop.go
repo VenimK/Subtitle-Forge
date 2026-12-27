@@ -21,6 +21,7 @@ type FileDropArea struct {
 	content    *fyne.Container
 	extensions []string
 	onDropped  func(string)
+	setSize    fyne.Size
 }
 
 // NewFileDropArea creates a new file drop area widget
@@ -56,26 +57,19 @@ func (d *FileDropArea) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(d.content)
 }
 
-// SetMinSize sets the minimum size of the widget
+// SetMinSize sets the minimum size of the widget. Because a VBox stretches
+// every child to the full container width, callers that want a compact zone
+// should also wrap the area in an HBox with a spacer; the stored size is what
+// the HBox then honours.
 func (d *FileDropArea) SetMinSize(size fyne.Size) {
+	d.setSize = size
 	d.content.Resize(size)
 }
 
-// MinSize returns the minimum size of the widget
+// MinSize returns the minimum size of the widget, never smaller than the size
+// passed to SetMinSize.
 func (d *FileDropArea) MinSize() fyne.Size {
-	return d.content.MinSize()
-}
-
-// Resize handles resizing the widget
-func (d *FileDropArea) Resize(size fyne.Size) {
-	d.BaseWidget.Resize(size)
-	d.content.Resize(size)
-}
-
-// Move handles moving the widget
-func (d *FileDropArea) Move(pos fyne.Position) {
-	d.BaseWidget.Move(pos)
-	d.content.Move(pos)
+	return d.setSize.Max(d.content.MinSize())
 }
 
 // DragEnter implements desktop.Hoverable

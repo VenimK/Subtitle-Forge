@@ -16,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -1755,7 +1756,7 @@ func createConvertSubtitlesTab(w fyne.Window) (*fyne.Container, func(string), fu
 	convertDropZone := NewFileDropArea("Drop subtitle files here", []string{".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx"}, func(path string) {
 		loadDroppedFile(path)
 	})
-	convertDropZone.SetMinSize(fyne.NewSize(0, 50))
+	convertDropZone.SetMinSize(fyne.NewSize(360, 50))
 
 	// Splice the drop zone into the input card's VBox, between the input label
 	// and the file list (the card was declared earlier, before loadDroppedFile).
@@ -1763,7 +1764,7 @@ func createConvertSubtitlesTab(w fyne.Window) (*fyne.Container, func(string), fu
 	fileSelectionBox := fileSelectionGroup.Content.(*fyne.Container)
 	fileSelectionBox.Objects = append(
 		fileSelectionBox.Objects[:2],
-		append([]fyne.CanvasObject{convertDropZone}, fileSelectionBox.Objects[2:]...)...,
+		append([]fyne.CanvasObject{container.NewHBox(convertDropZone, layout.NewSpacer())}, fileSelectionBox.Objects[2:]...)...,
 	)
 	fileSelectionBox.Refresh()
 
