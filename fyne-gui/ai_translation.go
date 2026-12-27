@@ -827,7 +827,7 @@ func createAITranslationTab(w fyne.Window, a fyne.App) *fyne.Container {
 	aiDropZone := NewFileDropArea("Drop subtitle files here", []string{".srt", ".ass", ".ssa", ".vtt", ".sub"}, func(path string) {
 		addFileFromDragDrop(path)
 	})
-	aiDropZone.SetMinSize(fyne.NewSize(300, 50))
+	aiDropZone.SetMinSize(fyne.NewSize(0, 50))
 
 	// Batch file selection
 	selectBatchBtn := widget.NewButton(T("ai.select_batch"), func() {
