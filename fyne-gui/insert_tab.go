@@ -401,12 +401,12 @@ func createInsertSubtitlesTab(w fyne.Window) (*fyne.Container, *InsertTabWidgets
 	mkvDropZone := NewFileDropArea(T("insert.drop_video"), VideoFileExtensions(), func(path string) {
 		insertMkvFileLabel.SetText(path)
 	})
-	mkvDropZone.SetMinSize(fyne.NewSize(360, 50))
+	mkvDropZone.SetMinWidth(360)
 
 	subtitleDropZone := NewFileDropArea(T("insert.drop_subtitle"), SupportedSubtitleExts, func(path string) {
 		insertSubtitleFileLabel.SetText(path)
 	})
-	subtitleDropZone.SetMinSize(fyne.NewSize(360, 50))
+	subtitleDropZone.SetMinWidth(360)
 
 	// Group file selection
 	fileSelectionGroup := widget.NewCard(T("insert.file_selection"), "", container.NewVBox(

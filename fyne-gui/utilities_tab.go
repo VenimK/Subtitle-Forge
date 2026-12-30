@@ -287,12 +287,12 @@ func createUtilitiesTab(result *widget.Label) (*fyne.Container, func(string), fu
 	mkvDropZone := NewFileDropArea(T("utilities.drop_mkv"), []string{".mkv"}, func(path string) {
 		setMkvFile(path)
 	})
-	mkvDropZone.SetMinSize(fyne.NewSize(360, 50))
+	mkvDropZone.SetMinWidth(360)
 
 	srtDropZone := NewFileDropArea("Drop SRT File Here", []string{".srt"}, func(path string) {
 		setSrtFile(path)
 	})
-	srtDropZone.SetMinSize(fyne.NewSize(360, 50))
+	srtDropZone.SetMinWidth(360)
 
 	// Create layout for the Utilities tab
 	mkvSection := container.NewVBox(

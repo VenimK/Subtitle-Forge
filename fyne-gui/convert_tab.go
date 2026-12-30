@@ -1756,7 +1756,7 @@ func createConvertSubtitlesTab(w fyne.Window) (*fyne.Container, func(string), fu
 	convertDropZone := NewFileDropArea("Drop subtitle files here", []string{".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx"}, func(path string) {
 		loadDroppedFile(path)
 	})
-	convertDropZone.SetMinSize(fyne.NewSize(360, 50))
+	convertDropZone.SetMinWidth(360)
 
 	// Splice the drop zone into the input card's VBox, between the input label
 	// and the file list (the card was declared earlier, before loadDroppedFile).
